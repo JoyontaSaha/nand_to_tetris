@@ -1,0 +1,30 @@
+// This file is part of www.nand2tetris.org
+// and the book "The Elements of Computing Systems"
+// by Nisan and Schocken, MIT Press.
+/**
+ * 16-bit Not gate:
+ * for i = 0, ..., 15:
+ * out[i] = Not(a[i])
+ */
+CHIP Not16Chip {
+    IN in[16];
+    OUT out[16];
+
+    PARTS:
+    NotChip(in=in[0],  out=out[0]);
+    NotChip(in=in[1],  out=out[1]);
+    NotChip(in=in[2],  out=out[2]);
+    NotChip(in=in[3],  out=out[3]);
+    NotChip(in=in[4],  out=out[4]);
+    NotChip(in=in[5],  out=out[5]);
+    NotChip(in=in[6],  out=out[6]);
+    NotChip(in=in[7],  out=out[7]);
+    NotChip(in=in[8],  out=out[8]);
+    NotChip(in=in[9],  out=out[9]);
+    NotChip(in=in[10], out=out[10]);
+    NotChip(in=in[11], out=out[11]);
+    NotChip(in=in[12], out=out[12]);
+    NotChip(in=in[13], out=out[13]);
+    NotChip(in=in[14], out=out[14]);
+    NotChip(in=in[15], out=out[15]);
+}

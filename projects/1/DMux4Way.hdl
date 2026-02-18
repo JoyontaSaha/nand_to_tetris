@@ -13,5 +13,10 @@ CHIP DMux4Way {
     OUT a, b, c, d;
 
     PARTS:
-    //// Replace this comment with your code.
+    // First split: sel[1] decides top vs bottom group
+    DMux(in=in, sel=sel[1], a=top, b=bottom);
+
+    // Second split: sel[0] decides within each group
+    DMux(in=top, sel=sel[0], a=a, b=b);
+    DMux(in=bottom, sel=sel[0], a=c, b=d);
 }

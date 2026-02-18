@@ -10,5 +10,16 @@ CHIP Or8Way {
     OUT out;
 
     PARTS:
-    //// Replace this comment with your code.
+    // Step 1: Pair up (4 gates run together)
+    Or(a=in[0], b=in[1], out=n0);
+    Or(a=in[2], b=in[3], out=n1);
+    Or(a=in[4], b=in[5], out=n2);
+    Or(a=in[6], b=in[7], out=n3);
+
+    // Step 2: Group pairs (2 gates run together)
+    Or(a=n0, b=n1, out=n4);
+    Or(a=n2, b=n3, out=n5);
+
+    // Step 3: Final answer (1 gate)
+    Or(a=n4, b=n5, out=out);
 }

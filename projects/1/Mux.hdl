@@ -10,5 +10,8 @@ CHIP Mux {
     OUT out;
 
     PARTS:
-    //// Replace this comment with your code.
+    Nand(a=sel, b=sel, out=notSel);
+    Nand(a=a, b=notSel, out=n1);
+    Nand(a=sel, b=b, out=n2);
+    Nand(a=n1, b=n2, out=out);
 }

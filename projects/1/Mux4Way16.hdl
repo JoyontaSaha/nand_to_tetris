@@ -13,5 +13,10 @@ CHIP Mux4Way16 {
     OUT out[16];
     
     PARTS:
-    //// Replace this comment with your code.
+    // Layer 1: Use sel[0] to choose within pairs
+    Mux16(a=a, b=b, sel=sel[0], out=ab);
+    Mux16(a=c, b=d, sel=sel[0], out=cd);
+
+    // Layer 2: Use sel[1] to choose between pairs
+    Mux16(a=ab, b=cd, sel=sel[1], out=out);
 }

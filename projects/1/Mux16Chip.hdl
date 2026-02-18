@@ -1,0 +1,30 @@
+// This file is part of www.nand2tetris.org
+// and the book "The Elements of Computing Systems"
+// by Nisan and Schocken, MIT Press.
+/**
+ * 16-bit multiplexor: 
+ * for i = 0, ..., 15:
+ * if (sel = 0) out[i] = a[i], else out[i] = b[i]
+ */
+CHIP Mux16Chip {
+    IN a[16], b[16], sel;
+    OUT out[16];
+
+    PARTS:
+    MuxChip(a=a[0], b=b[0], sel=sel, out=out[0]);
+    MuxChip(a=a[1], b=b[1], sel=sel, out=out[1]);
+    MuxChip(a=a[2], b=b[2], sel=sel, out=out[2]);
+    MuxChip(a=a[3], b=b[3], sel=sel, out=out[3]);
+    MuxChip(a=a[4], b=b[4], sel=sel, out=out[4]);
+    MuxChip(a=a[5], b=b[5], sel=sel, out=out[5]);
+    MuxChip(a=a[6], b=b[6], sel=sel, out=out[6]);
+    MuxChip(a=a[7], b=b[7], sel=sel, out=out[7]);
+    MuxChip(a=a[8], b=b[8], sel=sel, out=out[8]);
+    MuxChip(a=a[9], b=b[9], sel=sel, out=out[9]);
+    MuxChip(a=a[10], b=b[10], sel=sel, out=out[10]);
+    MuxChip(a=a[11], b=b[11], sel=sel, out=out[11]);
+    MuxChip(a=a[12], b=b[12], sel=sel, out=out[12]);
+    MuxChip(a=a[13], b=b[13], sel=sel, out=out[13]);
+    MuxChip(a=a[14], b=b[14], sel=sel, out=out[14]);
+    MuxChip(a=a[15], b=b[15], sel=sel, out=out[15]);
+}

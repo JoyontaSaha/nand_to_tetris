@@ -19,5 +19,16 @@ CHIP Mux8Way16 {
     OUT out[16];
 
     PARTS:
-    //// Replace this comment with your code.
+    // Layer 1: sel[0] picks within pairs
+    Mux16(a=a, b=b, sel=sel[0], out=ab);
+    Mux16(a=c, b=d, sel=sel[0], out=cd);
+    Mux16(a=e, b=f, sel=sel[0], out=ef);
+    Mux16(a=g, b=h, sel=sel[0], out=gh);
+
+    // Layer 2: sel[1] picks within groups of 4
+    Mux16(a=ab, b=cd, sel=sel[1], out=abcd);
+    Mux16(a=ef, b=gh, sel=sel[1], out=efgh);
+
+    // Layer 3: sel[2] picks between halves
+    Mux16(a=abcd, b=efgh, sel=sel[2], out=out);
 }
