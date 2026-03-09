@@ -1,0 +1,21 @@
+// This file is part of www.nand2tetris.org
+// and the book "The Elements of Computing Systems"
+// by Nisan and Schocken, MIT Press.
+/**
+ * Computes the sum of three bits.
+ */
+CHIP FullAdderChip {
+    IN a, b, c;  // 1-bit inputs
+    OUT sum,     // Right bit of a + b + c
+        carry;   // Left bit of a + b + c
+
+    PARTS:
+    // First Half Adder: sum = a ⊕ b, carry = a·b
+    HalfAdderChip(a=a, b=b, sum=abSum, carry=abCarry);
+
+    // Second Half Adder: sum = abSum ⊕ c = a ⊕ b ⊕ c, carry = (a⊕b)·c = a·c + b·c
+    HalfAdderChip(a=abSum, b=c, sum=sum, carry=bcCarry);
+
+    // Final carry = abCarry + bcCarry = a·b + a·c + b·c
+    Or(a=abCarry, b=bcCarry, out=carry);
+}

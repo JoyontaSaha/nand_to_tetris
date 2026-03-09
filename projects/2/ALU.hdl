@@ -40,5 +40,56 @@ CHIP ALU {
         ng;      // if (out < 0)  equals 1, else 0
 
     PARTS:
-    //// Replace this comment with your code.
+    // ============================================
+    // STAGE 1: Pre-process X input (zx, nx)
+    // ============================================
+    // if (zx == 1) set x1 = 0
+    Mux16(a=x, b=false, sel=zx, out=x1);
+
+    // if (nx == 1) set x2 = !x1
+    Not16(in=x1, out=notX1);
+    Mux16(a=x1, b=notX1, sel=nx, out=x2);
+
+    // ============================================
+    // STAGE 2: Pre-process Y input (zy, ny)
+    // ============================================
+    // if (zy == 1) set y1 = 0
+    Mux16(a=y, b=false, sel=zy, out=y1);
+
+    // if (ny == 1) set y2 = !y1
+    Not16(in=y1, out=notY1);
+    Mux16(a=y1, b=notY1, sel=ny, out=y2);
+
+    // ============================================
+    // STAGE 3: Compute f (Add or And)
+    // ============================================
+    // x2 + y2
+    Add16(a=x2, b=y2, out=sum);
+
+    // x2 & y2
+    And16(a=x2, b=y2, out=and);
+
+    // if (f == 1) out = x2 + y2, else out = x2 & y2
+    Mux16(a=and, b=sum, sel=f, out=out1);
+
+    // ============================================
+    // STAGE 4: Post-process output (no)
+    // ============================================
+    // if (no == 1) out = !out1
+    Not16(in=out1, out=notOut1);
+    Mux16(a=out1, b=notOut1, sel=no,
+          out=out,
+          out[15]=ng, // ng is set from out[15]
+          out[0..7]=lo,
+          out[8..15]=hi);
+
+    // ============================================
+    // STAGE 5: Status flags (zr, ng)
+    // ============================================
+    // zr: check if out == 0 (OR all bits, then negate)
+    // zr=1 if out==0
+    Or8Way(in=lo, out=loOr);
+    Or8Way(in=hi, out=hiOr);
+    Or(a=loOr, b=hiOr, out=notZr);
+    Not(in=notZr, out=zr);
 }

@@ -10,5 +10,11 @@ CHIP Inc16 {
     OUT out[16];
 
     PARTS:
-    //// Replace this comment with your code.
+    // Inc16 = Add16 + constant 1
+    Add16(
+        a=in,
+        b[0]=true,   // least significant bit = 1
+        b[1..15]=false, // all higher bits = 0
+        out=out
+    );
 }
