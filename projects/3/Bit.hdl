@@ -12,5 +12,10 @@ CHIP Bit {
     OUT out;
 
     PARTS:
-    //// Replace this comment with your code.
+    // The Mux chooses between previous state and new input based on load signal
+    Mux(a=state, b=in, sel=load, out=next);
+    
+    // Use the DFF's output pin twice (for state and out)
+    // The DFF output can directly drive both internal state and external output
+    DFF(in=next, out=state, out=out);
 }

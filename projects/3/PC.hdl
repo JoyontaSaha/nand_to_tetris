@@ -13,5 +13,18 @@ CHIP PC {
     OUT out[16];
     
     PARTS:
-    //// Replace this comment with your code.
+    // Increment the current value
+    Inc16(in=current, out=incremented);
+    
+    // Choose between current value and incremented value based on inc
+    Mux16(a=current, b=incremented, sel=inc, out=afterInc);
+    
+    // Choose between the result of previous mux and input value based on load
+    Mux16(a=afterInc, b=in, sel=load, out=afterLoad);
+    
+    // Choose between the result of previous mux and 0 based on reset
+    Mux16(a=afterLoad, b=false, sel=reset, out=nextValue);
+    
+    // Store the value in a 16-bit register
+    Register(in=nextValue, load=true, out=current, out=out);
 }

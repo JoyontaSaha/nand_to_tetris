@@ -1,0 +1,30 @@
+// This file is part of www.nand2tetris.org
+// and the book "The Elements of Computing Systems"
+// by Nisan and Schocken, MIT Press.
+/**
+ * Memory of 16K 16-bit registers.
+ * If load is asserted, the value of the register selected by
+ * address is set to in; Otherwise, the value does not change.
+ * The value of the selected register is emitted by out.
+ */
+CHIP RAM16KChip {
+    IN in[16], load, address[14];
+    OUT out[16];
+
+    PARTS:
+    // Split the address into two parts:
+    // - The high 2 bits (address[12..13]) select which RAM4KChip to use
+    // - The low 12 bits (address[0..11]) select which register within that RAM4KChip
+
+    // Demultiplexer to route the load signal to the correct RAM4KChip
+    DMux4Way(in=load, sel=address[12..13], a=load0, b=load1, c=load2, d=load3);
+    
+    // Four RAM4KChip chips, each containing 4K registers
+    RAM4KChip(in=in, load=load0, address=address[0..11], out=ram0);
+    RAM4KChip(in=in, load=load1, address=address[0..11], out=ram1);
+    RAM4KChip(in=in, load=load2, address=address[0..11], out=ram2);
+    RAM4KChip(in=in, load=load3, address=address[0..11], out=ram3);
+    
+    // Multiplexer to select the output from the correct RAM4KChip
+    Mux4Way16(a=ram0, b=ram1, c=ram2, d=ram3, sel=address[12..13], out=out);
+}

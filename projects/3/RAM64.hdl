@@ -12,5 +12,23 @@ CHIP RAM64 {
     OUT out[16];
 
     PARTS:
-    //// Replace this comment with your code.
+    // Split the address into two parts:
+    // - The high 3 bits (address[3..5]) select which RAM8 to use
+    // - The low 3 bits (address[0..2]) select which register within that RAM8
+
+    // Demultiplexer to route the load signal to the correct RAM8
+    DMux8Way(in=load, sel=address[3..5], a=load0, b=load1, c=load2, d=load3, e=load4, f=load5, g=load6, h=load7);
+    
+    // Eight RAM8, each containing 8 registers
+    RAM8(in=in, load=load0, address=address[0..2], out=ram0);
+    RAM8(in=in, load=load1, address=address[0..2], out=ram1);
+    RAM8(in=in, load=load2, address=address[0..2], out=ram2);
+    RAM8(in=in, load=load3, address=address[0..2], out=ram3);
+    RAM8(in=in, load=load4, address=address[0..2], out=ram4);
+    RAM8(in=in, load=load5, address=address[0..2], out=ram5);
+    RAM8(in=in, load=load6, address=address[0..2], out=ram6);
+    RAM8(in=in, load=load7, address=address[0..2], out=ram7);
+    
+    // Multiplexer to select the output from the correct RAM8
+    Mux8Way16(a=ram0, b=ram1, c=ram2, d=ram3, e=ram4, f=ram5, g=ram6, h=ram7, sel=address[3..5], out=out);
 }

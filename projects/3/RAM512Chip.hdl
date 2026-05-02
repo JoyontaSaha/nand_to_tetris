@@ -1,0 +1,34 @@
+// This file is part of www.nand2tetris.org
+// and the book "The Elements of Computing Systems"
+// by Nisan and Schocken, MIT Press.
+/**
+ * Memory of 512 16-bit registers.
+ * If load is asserted, the value of the register selected by
+ * address is set to in; Otherwise, the value does not change.
+ * The value of the selected register is emitted by out.
+ */
+CHIP RAM512Chip {
+    IN in[16], load, address[9];
+    OUT out[16];
+
+    PARTS:
+    // Split the address into two parts:
+    // - The high 3 bits (address[6..8]) select which RAM64Chip to use
+    // - The low 6 bits (address[0..5]) select which register within that RAM64Chip
+
+    // Demultiplexer to route the load signal to the correct RAM64Chip
+    DMux8Way(in=load, sel=address[6..8], a=load0, b=load1, c=load2, d=load3, e=load4, f=load5, g=load6, h=load7);
+    
+    // Eight RAM64Chips, each containing 64 registers
+    RAM64Chip(in=in, load=load0, address=address[0..5], out=ram0);
+    RAM64Chip(in=in, load=load1, address=address[0..5], out=ram1);
+    RAM64Chip(in=in, load=load2, address=address[0..5], out=ram2);
+    RAM64Chip(in=in, load=load3, address=address[0..5], out=ram3);
+    RAM64Chip(in=in, load=load4, address=address[0..5], out=ram4);
+    RAM64Chip(in=in, load=load5, address=address[0..5], out=ram5);
+    RAM64Chip(in=in, load=load6, address=address[0..5], out=ram6);
+    RAM64Chip(in=in, load=load7, address=address[0..5], out=ram7);
+    
+    // Multiplexer to select the output from the correct RAM64Chip
+    Mux8Way16(a=ram0, b=ram1, c=ram2, d=ram3, e=ram4, f=ram5, g=ram6, h=ram7, sel=address[6..8], out=out);
+}
