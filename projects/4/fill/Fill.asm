@@ -1,10 +1,39 @@
-// This file is part of www.nand2tetris.org
-// and the book "The Elements of Computing Systems"
-// by Nisan and Schocken, MIT Press.
+// Fill.asm
+// Continuously listens to keyboard.
+// Key pressed: fills screen black. No key: fills screen white.
 
-// Runs an infinite loop that listens to the keyboard input. 
-// When a key is pressed (any key), the program blackens the screen,
-// i.e. writes "black" in every pixel. When no key is pressed, 
-// the screen should be cleared.
+(MAINLOOP)
+    @SCREEN
+    D=A
+    @R0
+    M=D                // R0 = screen base address
 
-//// Replace this comment with your code.
+(LOOP)
+    // Determine color from keyboard each pixel
+    @KBD
+    D=M                // D = keyboard value
+    @BLACK
+    D;JNE              // key pressed → black
+    D=0                // no key → white
+    @DRAW
+    0;JMP
+(BLACK)
+    D=-1               // all 1s = black
+
+(DRAW)
+    @R0
+    A=M
+    M=D                // paint current pixel
+
+    @R0
+    M=M+1              // advance to next pixel
+
+    @R0
+    D=M
+    @KBD
+    D=D-A              // D = current position - KBD address
+    @LOOP
+    D;JLT              // if not past screen end, continue
+
+    @MAINLOOP          // screen complete, restart
+    0;JMP
