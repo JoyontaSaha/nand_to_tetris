@@ -24,5 +24,77 @@ CHIP Memory {
     OUT out[16];
 
     PARTS:
-	//// Replace this comment with your code.
+
+    // ── STAGE 1: ROUTE THE LOAD SIGNAL ──────────────────────────
+    //
+    // DMux4Way splits 'load' into 4 channels based on address[13..14]
+    //
+    //   sel = address[13..14]:
+    //     00 → a = load for RAM  (address 0x0000-0x1FFF)
+    //     01 → b = load for RAM  (address 0x2000-0x3FFF)  
+    //     10 → c = load for Screen
+    //     11 → d = load for Keyboard (ignored, read-only)
+    //
+    DMux4Way(
+        in=load,
+        sel=address[13..14],
+        a=loadRAMa,      // RAM lower half load
+        b=loadRAMb,      // RAM upper half load
+        c=loadScreen,    // Screen load
+        d=loadKbd        // Keyboard load (not used)
+    );
+
+    // ── STAGE 2: COMBINE RAM LOAD SIGNALS ───────────────────────
+    //
+    // RAM covers BOTH 'a' and 'b' cases (anywhere bit[14]=0)
+    // So actual RAM load = loadRAMa OR loadRAMb
+    //
+    Or(a=loadRAMa, b=loadRAMb, out=loadRAM);
+
+    // ── STAGE 3: CONNECT TO ACTUAL HARDWARE ─────────────────────
+    //
+    // RAM16K:
+    //   - Uses address[0..13] (14 bits → 16K locations)
+    //   - Gets unified load signal
+    //
+    RAM16K(
+        in=in,
+        load=loadRAM,
+        address=address[0..13],
+        out=outRAM
+    );
+
+    // Screen:
+    //   - Uses address[0..12] (13 bits → 8K locations)
+    //   - Only loads when address is in screen range
+    //
+    Screen(
+        in=in,
+        load=loadScreen,
+        address=address[0..12],
+        out=outScreen
+    );
+
+    // Keyboard:
+    //   - No address or load needed (single register, read-only)
+    //   - Always outputs currently pressed key
+    //
+    Keyboard(out=outKbd);
+
+    // ── STAGE 4: SELECT WHOSE OUTPUT TO RETURN ──────────────────
+    //
+    // Same sel=address[13..14] picks the right output:
+    //   00 → RAM  (feed outRAM to both a and b!)
+    //   01 → RAM  (same RAM output)
+    //   10 → Screen
+    //   11 → Keyboard
+    //
+    Mux4Way16(
+        a=outRAM,      // sel=00 → RAM
+        b=outRAM,      // sel=01 → RAM (same chip!)
+        c=outScreen,   // sel=10 → Screen
+        d=outKbd,      // sel=11 → Keyboard
+        sel=address[13..14],
+        out=out
+    );
 }

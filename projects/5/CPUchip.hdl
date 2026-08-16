@@ -1,0 +1,312 @@
+// This file is part of www.nand2tetris.org
+// and the book "The Elements of Computing Systems"
+// by Nisan and Schocken, MIT Press.
+/**
+ * The Hack Central Processing unit (CPU).
+ * Parses the binary code in the instruction input and executes it according to the
+ * Hack machine language specification. In the case of a C-instruction, computes the
+ * function specified by the instruction. If the instruction specifies to read a memory
+ * value, the inM input is expected to contain this value. If the instruction specifies
+ * to write a value to the memory, sets the outM output to this value, sets the addressM
+ * output to the target address, and asserts the writeM output (when writeM = 0, any
+ * value may appear in outM).
+ * If the reset input is 0, computes the address of the next instruction and sets the
+ * pc output to that value. If the reset input is 1, sets pc to 0.
+ * Note: The outM and writeM outputs are combinational: they are affected by the
+ * instruction's execution during the current cycle. The addressM and pc outputs are
+ * clocked: although they are affected by the instruction's execution, they commit to
+ * their new values only in the next cycle.
+ */
+
+/**
+ * The Hack Central Processing Unit (CPU).
+ *
+ * INSTRUCTION FORMAT:
+ *
+ *   A-instruction: 0vvvvvvvvvvvvvvv  (bit[15]=0, load value into A)
+ *   C-instruction: 111accccccdddjjj  (bit[15]=1, compute something)
+ *
+ *   C-instruction bit map:
+ *   ┌────┬────┬────┬───┬────────────────┬──────────┬──────────┐
+ *   │ 15 │ 14 │ 13 │12 │  11..6         │  5..3    │  2..0    │
+ *   │  1 │  1 │  1 │ a │ c1 c2 c3 c4 c5 c6 │ d1 d2 d3 │ j1 j2 j3 │
+ *   └────┴────┴────┴───┴────────────────┴──────────┴──────────┘
+ *         (ignored)   │        │               │          │
+ *                  a-bit    comp bits        dest bits  jump bits
+ *
+ *   a-bit  [12]: 0 = use A register,  1 = use Memory[A]
+ *   c-bits [11..6]: ALU operation control
+ *   d-bits [5..3]: destination  d1=A, d2=D, d3=Memory
+ *   j-bits [2..0]: jump control j1=negative, j2=zero, j3=positive
+ */
+
+CHIP CPUchip {
+
+    IN  inM[16],         // M value input  (M = contents of RAM[A])
+        instruction[16], // Instruction for execution
+        reset;           // Signals whether to restart (1) or continue (0)
+
+    OUT outM[16],        // M value output
+        writeM,          // Write to M? 
+        addressM[15],    // Address in data memory (of M)
+        pc[15];          // Address of next instruction
+
+    PARTS:
+
+    /* ================================================================
+     * SECTION 1 — INSTRUCTION DECODE
+     * ================================================================
+     *
+     *  First, determine the instruction type.
+     *  This single bit drives almost every control decision below.
+     *
+     *  instruction[15] = 1 → C-instruction (compute)
+     *  instruction[15] = 0 → A-instruction (address/value load)
+     */
+
+    Not(in=instruction[15],  // flip the i-bit
+        out=isAInstruction); // isAInstruction=1 when bit[15]=0
+
+
+    /* ================================================================
+     * SECTION 2 — A REGISTER
+     * ================================================================
+     *
+     *  The A-register has a dual role:
+     *    (a) Holds an address  → feeds addressM and the ALU's y-input
+     *    (b) Holds a constant  → when loaded by an A-instruction
+     *
+     *  TWO possible sources feed into A:
+     *    Source 1 — the instruction word itself  (A-instruction)
+     *    Source 2 — the ALU output              (C-instruction, when d1=1)
+     *
+     *  The Mux selects between them:
+     *    sel=1 (A-instruction) → pass instruction bits straight through
+     *    sel=0 (C-instruction) → pass ALU result
+     */
+
+    Mux16(a=aluOutput,        // input-a: ALU result  (C-instruction path)
+          b=instruction,      // input-b: raw instruction word (A-instruction path)
+          sel=isAInstruction, // 1 → A-instruction,  0 → C-instruction
+          out=aRegInput);     // → selected value ready to enter A-register
+
+    /*
+     *  A-register LOAD condition — load A when EITHER:
+     *    (1) It is an A-instruction  (always load A on @value)
+     *    (2) It is a C-instruction with d1=1  (instruction[5]=1)
+     *
+     *  Truth table:
+     *    isAInstruction | instruction[5] | loadA
+     *         1         |       x        |   1   ← always load on A-instr
+     *         0         |       1        |   1   ← C-instr says "store in A"
+     *         0         |       0        |   0   ← C-instr, A unchanged
+     */
+
+    Or(a=isAInstruction,    // condition 1: it's an A-instruction
+       b=instruction[5],    // condition 2: C-instruction d1 bit set (dest=A)
+       out=loadA);          // loadA=1 → A-register will latch new value
+
+    ARegister(in=aRegInput,        // value to load (instruction or ALU result)
+              load=loadA,          // latch only when loadA=1
+              out=aRegOut,         // internal wire: used by ALU and PC
+              out[0..14]=addressM);// lower 15 bits → addressM output port
+
+
+    /* ================================================================
+     * SECTION 3 — ALU's SECOND INPUT: A or M ?
+     * ================================================================
+     *
+     *  The a-bit (instruction[12]) chooses the ALU's y-operand:
+     *    a=0 → y = A register value  (fast, no memory access)
+     *    a=1 → y = inM               (Memory[A], slower RAM read)
+     *
+     *  Note: The a-bit is part of the C-instruction comp field.
+     *        For A-instructions this mux output is irrelevant
+     *        because the ALU result is never used.
+     */
+
+    Mux16(a=aRegOut,           // input-a: A register  (a-bit = 0)
+          b=inM,               // input-b: RAM[A]       (a-bit = 1)
+          sel=instruction[12], // the a-bit selects operand source
+          out=aluY);           // → second operand delivered to ALU
+
+
+    /* ================================================================
+     * SECTION 4 — D REGISTER
+     * ================================================================
+     *
+     *  D is the dedicated data register.
+     *  It can only be written by a C-instruction when d2=1.
+     *
+     *  loadD = 1  only when BOTH conditions are true:
+     *    (1) Current instruction is a C-instruction  (bit[15]=1)
+     *    (2) Destination field bit d2 is set         (bit[4]=1)
+     *
+     *  If either condition is false, D keeps its current value.
+     */
+
+    And(a=instruction[15],   // must be a C-instruction
+        b=instruction[4],    // d2 bit: "store result in D"
+        out=loadD);          // loadD=1 → D-register latches ALU output
+
+    DRegister(in=aluOutput,  // D always receives ALU output (loaded only when loadD=1)
+              load=loadD,    // latch control
+              out=dRegOut);  // → D value delivered to ALU as x-operand
+
+
+    /* ================================================================
+     * SECTION 5 — ALU
+     * ================================================================
+     *
+     *  The ALU performs the computation specified by the 6 comp bits.
+     *
+     *  Operands:
+     *    x = D register   (always the x-operand)
+     *    y = A or M       (chosen by a-bit in Section 3)
+     *
+     *  Control bits mapped directly from instruction:
+     *    zx = instruction[11]  zero the x input
+     *    nx = instruction[10]  negate the x input
+     *    zy = instruction[9]   zero the y input
+     *    ny = instruction[8]   negate the y input
+     *    f  = instruction[7]   function: 1=add, 0=and
+     *    no = instruction[6]   negate the output
+     *
+     *  Status flags produced:
+     *    zr = 1 if out == 0   (used by jump logic)
+     *    ng = 1 if out <  0   (used by jump logic)
+     *
+     *  The output wire 'aluOutput' fans out to:
+     *    → outM        (potential memory write value)
+     *    → aRegInput   (potential new A value, via Mux16 in Section 2)
+     *    → DRegister   (potential new D value, in Section 4)
+     */
+
+    ALU(x=dRegOut,             // x-operand ← D register
+        y=aluY,                // y-operand ← A or M (from Section 3)
+        zx=instruction[11],    // c1: zero x?
+        nx=instruction[10],    // c2: negate x?
+        zy=instruction[9],     // c3: zero y?
+        ny=instruction[8],     // c4: negate y?
+        f=instruction[7],      // c5: 1=add, 0=bitwise-and
+        no=instruction[6],     // c6: negate output?
+        out=aluOutput,         // computation result (internal fanout wire)
+        out=outM,              // → outM output port (memory write value)
+        zr=zrOut,              // → 1 if result == 0
+        ng=ngOut);             // → 1 if result <  0
+
+
+    /* ================================================================
+     * SECTION 6 — MEMORY WRITE CONTROL
+     * ================================================================
+     *
+     *  Write to Memory[A] only when BOTH:
+     *    (1) Current instruction is a C-instruction  (bit[15]=1)
+     *    (2) Destination field bit d3 is set         (bit[3]=1)
+     *
+     *  When writeM=0 the outM value is meaningless / ignored.
+     *  When writeM=1 the RAM chip will store outM at addressM.
+     */
+
+    And(a=instruction[15],  // must be a C-instruction
+        b=instruction[3],   // d3 bit: "store result in Memory"
+        out=writeM);        // → writeM output port
+
+
+    /* ================================================================
+     * SECTION 7 — JUMP LOGIC
+     * ================================================================
+     *
+     *  Determine whether to jump to the address held in A.
+     *
+     *  The three jump bits encode WHEN to jump:
+     *    j1 = instruction[2] → jump if output is NEGATIVE  (ng=1)
+     *    j2 = instruction[1] → jump if output is ZERO      (zr=1)
+     *    j3 = instruction[0] → jump if output is POSITIVE  (not ng, not zr)
+     *
+     *  Step 7a — Derive the POSITIVE flag from ALU status bits.
+     *            The ALU only gives us zr and ng directly.
+     *            positive = NOT zero  AND  NOT negative
+     */
+
+    Not(in=zrOut,          // flip zero flag
+        out=notZero);      // notZero=1 when result ≠ 0
+
+    Not(in=ngOut,          // flip negative flag
+        out=notNeg);       // notNeg=1 when result ≥ 0
+
+    And(a=notZero,         // result is not zero
+        b=notNeg,          // result is not negative
+        out=isPositive);   // isPositive=1 when result > 0
+
+    /*
+     *  Step 7b — Gate each jump bit against its matching ALU flag.
+     *            A jump bit only "fires" when its condition is actually true.
+     */
+
+    And(a=instruction[2],  // j1: "jump if negative" requested?
+        b=ngOut,           // ALU says: result IS negative?
+        out=jumpNeg);      // jumpNeg=1 → both agree, negative jump fires
+
+    And(a=instruction[1],  // j2: "jump if zero" requested?
+        b=zrOut,           // ALU says: result IS zero?
+        out=jumpZero);     // jumpZero=1 → both agree, zero jump fires
+
+    And(a=instruction[0],  // j3: "jump if positive" requested?
+        b=isPositive,      // ALU says: result IS positive?
+        out=jumpPos);      // jumpPos=1 → both agree, positive jump fires
+
+    /*
+     *  Step 7c — ANY of the three conditions firing means we should jump.
+     */
+
+    Or(a=jumpNeg,          // negative branch fires?
+       b=jumpZero,         // OR zero branch fires?
+       out=jumpNZtemp);    // intermediate: neg-or-zero
+
+    Or(a=jumpNZtemp,       // neg-or-zero fires?
+       b=jumpPos,          // OR positive branch fires?
+       out=shouldJump);    // shouldJump=1 if any condition matched
+
+    /*
+     *  Step 7d — Guard: jumps are ONLY valid in C-instructions.
+     *            An A-instruction loading @21 must never accidentally
+     *            trigger a jump even if ALU flags happen to match.
+     */
+
+    And(a=instruction[15], // must be a C-instruction
+        b=shouldJump,      // AND a jump condition was satisfied
+        out=doJump);       // doJump=1 → we will jump this cycle
+
+
+    /* ================================================================
+     * SECTION 8 — PROGRAM COUNTER
+     * ================================================================
+     *
+     *  The PC always holds the address of the NEXT instruction.
+     *
+     *  Three mutually exclusive behaviors (reset takes priority):
+     *
+     *    reset = 1            → PC ← 0          (restart the program)
+     *    reset = 0, doJump=1  → PC ← A          (branch / goto)
+     *    reset = 0, doJump=0  → PC ← PC + 1     (sequential advance)
+     *
+     *  PC chip control signals:
+     *    load  = doJump   → if jumping,  load A's value into PC
+     *    inc   = !doJump  → if not jumping, auto-increment PC
+     *    reset = reset    → if reset, force PC to 0 (overrides load & inc)
+     *
+     *  Note: inc and load are mutually exclusive here by design.
+     *        reset always wins over both (built into the PC chip).
+     */
+
+    Not(in=doJump,         // invert jump decision
+        out=notJump);      // notJump=1 → increment mode (sequential)
+
+    PC(in=aRegOut,         // jump target address (from A register)
+       load=doJump,        // 1 → load A into PC (jump)
+       inc=notJump,        // 1 → PC++ (no jump, advance normally)
+       reset=reset,        // 1 → PC=0 (program restart, highest priority)
+       out[0..14]=pc);     // lower 15 bits → pc output port
+                           // (bit[15] always 0; ROM is max 32K)
+}

@@ -17,5 +17,28 @@ CHIP Computer {
     IN reset;
 
     PARTS:
-    //// Replace this comment with your code.
+
+    // Instruction fetch:
+    // ROM32K is read-only storage holding the compiled program.
+    // Its address input (pcOut) selects which instruction to output.
+    // pcOut comes from the CPU's program counter (see below).
+    ROM32K(address=pcOut, out=instr);
+
+    // Instruction execute:
+    // The CPU takes the fetched instruction (instr) and the current
+    // memory value (memOut) as inputs, and produces:
+    //   - outM:     the value to write to memory (if writeM=1)
+    //   - writeM:   whether to write outM to memory this cycle
+    //   - addressM: which memory address to read/write
+    //   - pc:       the address of the next instruction to fetch
+    // reset forces pc back to 0, restarting program execution.
+    CPU(inM=memOut, instruction=instr, reset=reset,
+        outM=outM, writeM=writeM, addressM=addressM, pc=pcOut);
+
+    // Data memory:
+    // Memory is a unified abstraction over RAM, Screen, and Keyboard.
+    // It receives the CPU's memory address, write-enable, and data,
+    // and returns the current value stored at that address (memOut),
+    // which feeds back into the CPU as inM on the next cycle.
+    Memory(in=outM, load=writeM, address=addressM, out=memOut);
 }

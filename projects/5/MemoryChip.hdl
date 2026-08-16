@@ -1,0 +1,100 @@
+// This file is part of www.nand2tetris.org
+// and the book "The Elements of Computing Systems"
+// by Nisan and Schocken, MIT Press.
+/**
+ * The complete address space of the Hack computer's memory,
+ * including RAM and memory-mapped I/O. 
+ * The chip facilitates read and write operations, as follows:
+ *     Read:  out(t) = Memory[address(t)](t)
+ *     Write: if load(t-1) then Memory[address(t-1)](t) = in(t-1)
+ * In words: the chip always outputs the value stored at the memory 
+ * location specified by address. If load=1, the in value is loaded 
+ * into the memory location specified by address. This value becomes 
+ * available through the out output from the next time step onward.
+ * Address space rules:
+ * Only the upper 16K+8K+1 words of the Memory chip are used. 
+ * Access to address>0x6000 is invalid. Access to any address in 
+ * the range 0x4000-0x5FFF results in accessing the screen memory 
+ * map. Access to address 0x6000 results in accessing the keyboard 
+ * memory map. The behavior in these addresses is described in the Screen
+ * and Keyboard chip specifications given in the lectures and the book.
+ */
+CHIP MemoryChip {
+    IN in[16], load, address[15];
+    OUT out[16];
+
+    PARTS:
+
+    // ── STAGE 1: ROUTE THE LOAD SIGNAL ──────────────────────────
+    //
+    // DMux4Way splits 'load' into 4 channels based on address[13..14]
+    //
+    //   sel = address[13..14]:
+    //     00 → a = load for RAM  (address 0x0000-0x1FFF)
+    //     01 → b = load for RAM  (address 0x2000-0x3FFF)  
+    //     10 → c = load for Screen
+    //     11 → d = load for Keyboard (ignored, read-only)
+    //
+    DMux4Way(
+        in=load,
+        sel=address[13..14],
+        a=loadRAMa,      // RAM lower half load
+        b=loadRAMb,      // RAM upper half load
+        c=loadScreen,    // Screen load
+        d=loadKbd        // Keyboard load (not used)
+    );
+
+    // ── STAGE 2: COMBINE RAM LOAD SIGNALS ───────────────────────
+    //
+    // RAM covers BOTH 'a' and 'b' cases (anywhere bit[14]=0)
+    // So actual RAM load = loadRAMa OR loadRAMb
+    //
+    Or(a=loadRAMa, b=loadRAMb, out=loadRAM);
+
+    // ── STAGE 3: CONNECT TO ACTUAL HARDWARE ─────────────────────
+    //
+    // RAM16K:
+    //   - Uses address[0..13] (14 bits → 16K locations)
+    //   - Gets unified load signal
+    //
+    RAM16K(
+        in=in,
+        load=loadRAM,
+        address=address[0..13],
+        out=outRAM
+    );
+
+    // Screen:
+    //   - Uses address[0..12] (13 bits → 8K locations)
+    //   - Only loads when address is in screen range
+    //
+    Screen(
+        in=in,
+        load=loadScreen,
+        address=address[0..12],
+        out=outScreen
+    );
+
+    // Keyboard:
+    //   - No address or load needed (single register, read-only)
+    //   - Always outputs currently pressed key
+    //
+    Keyboard(out=outKbd);
+
+    // ── STAGE 4: SELECT WHOSE OUTPUT TO RETURN ──────────────────
+    //
+    // Same sel=address[13..14] picks the right output:
+    //   00 → RAM  (feed outRAM to both a and b!)
+    //   01 → RAM  (same RAM output)
+    //   10 → Screen
+    //   11 → Keyboard
+    //
+    Mux4Way16(
+        a=outRAM,      // sel=00 → RAM
+        b=outRAM,      // sel=01 → RAM (same chip!)
+        c=outScreen,   // sel=10 → Screen
+        d=outKbd,      // sel=11 → Keyboard
+        sel=address[13..14],
+        out=out
+    );
+}

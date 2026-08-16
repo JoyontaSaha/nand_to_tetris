@@ -17,19 +17,59 @@
  * clocked: although they are affected by the instruction's execution, they commit to
  * their new values only in the next cycle.
  */
+
 CHIP CPU {
 
-    IN  inM[16],         // M value input  (M = contents of RAM[A])
-        instruction[16], // Instruction for execution
-        reset;           // Signals whether to re-start the current
-                         // program (reset==1) or continue executing
-                         // the current program (reset==0).
+    IN  inM[16],
+        instruction[16],
+        reset;
 
-    OUT outM[16],        // M value output
-        writeM,          // Write to M? 
-        addressM[15],    // Address in data memory (of M)
-        pc[15];          // address of next instruction
+    OUT outM[16],
+        writeM,
+        addressM[15],
+        pc[15];
 
     PARTS:
-	//// Replace this comment with your code.
+    // ── Decode ──────────────────────────────────────────────
+    Not(in=instruction[15], out=isAInstruction);
+
+    // ── A Register ──────────────────────────────────────────
+    Mux16(a=aluOutput, b=instruction, sel=isAInstruction, out=aRegInput);
+    Or(a=isAInstruction, b=instruction[5], out=loadA);
+    ARegister(in=aRegInput, load=loadA, out=aRegOut, out[0..14]=addressM);
+
+    // ── ALU input 2: A or M ──────────────────────────────────
+    Mux16(a=aRegOut, b=inM, sel=instruction[12], out=aluY);
+
+    // ── D Register ──────────────────────────────────────────
+    And(a=instruction[15], b=instruction[4], out=loadD);
+    DRegister(in=aluOutput, load=loadD, out=dRegOut);
+
+    // ── ALU ─────────────────────────────────────────────────
+    ALU(x=dRegOut, y=aluY,
+        zx=instruction[11], nx=instruction[10],
+        zy=instruction[9],  ny=instruction[8],
+        f=instruction[7],   no=instruction[6],
+        out=aluOutput, out=outM,
+        zr=zrOut, ng=ngOut);
+
+    // ── Write to Memory ─────────────────────────────────────
+    And(a=instruction[15], b=instruction[3], out=writeM);
+
+    // ── Jump Logic ──────────────────────────────────────────
+    Not(in=zrOut,   out=notZero);
+    Not(in=ngOut,   out=notNeg);
+    And(a=notZero,  b=notNeg,       out=isPositive);
+
+    And(a=instruction[2], b=ngOut,      out=jumpNeg);
+    And(a=instruction[1], b=zrOut,      out=jumpZero);
+    And(a=instruction[0], b=isPositive, out=jumpPos);
+
+    Or(a=jumpNeg,  b=jumpZero, out=jumpNZ);
+    Or(a=jumpNZ,   b=jumpPos,  out=shouldJump);
+    And(a=instruction[15], b=shouldJump, out=doJump);
+
+    // ── Program Counter ─────────────────────────────────────
+    Not(in=doJump, out=notJump);
+    PC(in=aRegOut, load=doJump, inc=notJump, reset=reset, out[0..14]=pc);
 }
